@@ -16,6 +16,10 @@ void EinkSerial::begin(Epd* epd, Paint* paintBlack, Paint* paintRed, int bufSize
     if (_rxBuffer) delete[] _rxBuffer;
     _rxBuffer = new unsigned char[_bufSize];
 
+    // 初始清屏
+    _paintBlack->Clear(1);
+    _paintRed->Clear(0);
+
     Serial.println("Ready");
     Serial.flush();
 }
@@ -26,8 +30,20 @@ void EinkSerial::loop() {
     String header = Serial.readStringUntil(':');
     header.trim();
 
-    if (header == "DRAW") {
-        handleDraw();
+    if (header == "DRAWB") {
+        handleDrawChannel(0);  // 黑色通道
+    } else if (header == "DRAWR") {
+        handleDrawChannel(1);  // 红色通道
+    } else if (header == "CLEAR") {
+        _paintBlack->Clear(1);
+        _paintRed->Clear(0);
+        Serial.println("Done!");
+        Serial.flush();
+    } else if (header == "SHOW") {
+        _epd->Init();
+        _epd->DisplayFrame(_paintBlack->GetImage(), _paintRed->GetImage());
+        Serial.println("Done!");
+        Serial.flush();
     } else if (header.length() > 0) {
         Serial.print("ERR:Unknown:");
         Serial.println(header);
@@ -35,7 +51,7 @@ void EinkSerial::loop() {
     }
 }
 
-void EinkSerial::handleDraw() {
+void EinkSerial::handleDrawChannel(int channel) {
     // 解析四个参数: x,y,w,h (格式: 0,0,400,300:)
     Serial.setTimeout(2000);
     int x = Serial.parseInt(); Serial.read();
@@ -53,10 +69,6 @@ void EinkSerial::handleDraw() {
         while (Serial.available()) Serial.read();
         return;
     }
-
-    // 清屏
-    _paintBlack->Clear(1);
-    _paintRed->Clear(0);
 
     // 回复 PC 准备接收
     Serial.print("READY:");
@@ -77,12 +89,15 @@ void EinkSerial::handleDraw() {
         return;
     }
 
-    // 画到黑色通道 (colored=0 → bit置位=黑色)
-    _paintBlack->DrawImage(x, y, w, h, _rxBuffer, 0);
-
-    // 刷新
-    _epd->Init();
-    _epd->DisplayFrame(_paintBlack->GetImage(), _paintRed->GetImage());
+    // 画到对应通道
+    // IF_INVERT_COLOR=1:
+    //   黑色通道 colored=0 → bit置位=黑色
+    //   红色通道 colored=1 → bit置位=红色
+    if (channel == 1) {
+        _paintRed->DrawImage(x, y, w, h, _rxBuffer, 1);
+    } else {
+        _paintBlack->DrawImage(x, y, w, h, _rxBuffer, 0);
+    }
 
     Serial.println("Done!");
     Serial.flush();

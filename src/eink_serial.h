@@ -5,9 +5,12 @@
 #include "epd4in2b_V2.h"
 #include "epdpaint.h"
 
-// 串口传图协议封装 (单色模式)
+// 串口传图协议封装 (双色屏)
 // 协议指令:
-//   DRAW:x,y,w,h:  → 清屏 → 接收二进制 → 画到黑色通道 → 刷新 → Done!
+//   DRAWB:x,y,w,h:  → 向黑色通道画图 (不清屏, 不刷新)
+//   DRAWR:x,y,w,h:  → 向红色通道画图 (不清屏, 不刷新)
+//   CLEAR:          → 清空黑+红缓冲
+//   SHOW:           → 刷新屏幕显示
 class EinkSerial {
 public:
     static void begin(Epd* epd, Paint* paintBlack, Paint* paintRed,
@@ -21,7 +24,7 @@ private:
     static int    _bufSize;
     static unsigned char* _rxBuffer;
 
-    static void handleDraw();
+    static void handleDrawChannel(int channel);
 };
 
 #endif

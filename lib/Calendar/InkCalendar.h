@@ -8,8 +8,8 @@
 // ================== 风格配置 ==================
 // 时间设置 (在此处修改测试时间)
 #define CURRENT_YEAR      2026
-#define CURRENT_MONTH     1
-#define TODAY_DAY         30
+#define CURRENT_MONTH     8
+#define TODAY_DAY         10
 
 // 布局参数
 #define MARGIN_X          15
