@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨水屏串口传图控制端</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        canvas { image-rendering: pixelated; }
+        #file-input { display: none; }
+        /* 红通道隐藏画布用于存数据，不显示 */
+        #canvas-red { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen p-6">
+
+<div class="max-w-6xl mx-auto space-y-6">
+    
+    <!-- 头部区域 -->
+    <div class="bg-white rounded-xl p-6 shadow-sm flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <svg class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">墨水屏串口传图控制端</h1>
+                <p class="text-sm text-gray-500">1-bit Binary E-Ink Flesher (支持红色通道)</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <div id="status-dot" class="h-3 w-3 rounded-full bg-red-500"></div>
+            <span id="status-text" class="text-sm font-medium text-gray-600">串口未连接</span>
+        </div>
+    </div>
+
+    <!-- 浏览器不支持提示 -->
+    <div id="unsupported-alert" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+        <strong class="font-bold">浏览器不支持!</strong>
+        <span class="block sm:inline">您的浏览器不支持 Web Serial API。请使用基于 Chromium 的浏览器（如 Chrome/Edge）并在 HTTPS 或 Localhost 下运行。</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="main-content">
+        <!-- 左侧控制面板 -->
+        <div class="space-y-6 lg:col-span-1">
+            
+            <!-- 第一步：数据源 -->
+            <div class="bg-white rounded-xl p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    第一步：内容源
+                </h2>
+                
+                <!-- 模式切换 Tabs -->
+                <div class="flex space-x-2 mb-4">
+                    <button id="tab-image" class="flex-1 py-2 text-sm font-medium bg-blue-50 text-blue-600 rounded-md transition-colors">上传图片</button>
+                    <button id="tab-draw" class="flex-1 py-2 text-sm font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md transition-colors">手绘涂鸦</button>
+                </div>
+
+                <!-- 上传图片模式 UI -->
+                <div id="image-ui">
+                    <div id="drop-zone" class="relative border-2 border-dashed border-gray-300 rounded-lg p-6 bg-gray-50 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-colors">
+                        <input type="file" id="file-input" accept="image/png, image/jpeg, image/bmp">
+                        <svg class="w-10 h-10 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                        <p class="text-sm text-gray-600">点击上传 PNG/JPG/BMP</p>
+                        <p id="original-size" class="text-xs text-blue-600 mt-2 hidden"></p>
+                    </div>
+                    <!-- 图片输出通道选择 -->
+                    <div class="mt-3">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">图片输出通道</label>
+                        <select id="img-channel" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                            <option value="black">黑色通道</option>
+                            <option value="red">红色通道</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 画板模式 UI -->
+                <div id="draw-ui" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">画笔颜色</label>
+                        <div class="flex space-x-3">
+                            <button id="color-black" class="w-8 h-8 rounded-full bg-black border-2 border-blue-500 shadow-sm"></button>
+                            <button id="color-white" class="w-8 h-8 rounded-full bg-white border-2 border-gray-300 shadow-sm"></button>
+                            <button id="color-red" class="w-8 h-8 rounded-full bg-red-600 border-2 border-gray-300 shadow-sm"></button>
+                            <span class="text-xs text-gray-400 self-center ml-2">红色画笔绘制到红色通道</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">画笔粗细: <span id="brush-size-val">4</span>px</label>
+                        <input type="range" id="brush-size" min="1" max="30" value="4" class="w-full accent-blue-600">
+                    </div>
+                    <button id="btn-clear-canvas" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 rounded-md text-sm transition-colors border border-gray-200">
+                        <svg class="w-4 h-4 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        清空画板
+                    </button>
+                </div>
+            </div>
+
+            <!-- 第二步：目标参数与算法选择 -->
+            <div class="bg-white rounded-xl p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    第二步：处理参数
+                </h2>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">目标 X 坐标</label>
+                        <input type="number" id="targetX" value="0" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">目标 Y 坐标</label>
+                        <input type="number" id="targetY" value="0" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">目标宽度 (Width)</label>
+                        <input type="number" id="targetW" value="400" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">目标高度 (Height)</label>
+                        <input type="number" id="targetH" value="300" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                
+                <!-- 算法选择器 -->
+                <div class="col-span-2 border-t pt-4">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">图像二值化算法 (仅对图片有效)</label>
+                    <select id="dither-algo" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                        <option value="floyd">Floyd-Steinberg 抖动 (推荐，适合普通照片)</option>
+                        <option value="atkinson">Atkinson 抖动 (对比度较高，复古风格)</option>
+                        <option value="bayer">Bayer 4x4 有序抖动 (网点/报纸印刷风格)</option>
+                        <option value="threshold">直接阈值二值化 (无抖动，适合文字/纯色图标)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 第三步：串口操作 -->
+            <div class="bg-white rounded-xl p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    第三步：串口操作
+                </h2>
+                <div class="mb-4">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">波特率 (Baud Rate)</label>
+                    <select id="baudRate" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:outline-none focus:border-blue-500">
+                        <option value="9600">9600</option>
+                        <option value="115200" selected>115200</option>
+                        <option value="250000">250000</option>
+                    </select>
+                </div>
+                <div class="space-y-3">
+                    <button id="btn-connect" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-md text-sm transition-colors flex items-center justify-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> 连接设备串口
+                    </button>
+                    <button id="btn-disconnect" class="hidden w-full bg-red-50 hover:bg-red-100 border border-red-500 text-red-600 font-medium py-2.5 rounded-md text-sm transition-colors flex items-center justify-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> 断开连接
+                    </button>
+                    <button id="btn-send" disabled class="w-full bg-gray-400 cursor-not-allowed text-white font-medium py-2.5 rounded-md text-sm transition-colors flex items-center justify-center">
+                        <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> 发送数据到屏幕
+                    </button>
+                    <button id="btn-cancel" class="hidden w-full bg-red-600 hover:bg-red-700 text-white font-medium py-2.5 rounded-md text-sm transition-colors flex items-center justify-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> 终止发送
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧画布与日志 -->
+        <div class="space-y-6 lg:col-span-2">
+            
+            <!-- 画布预览 -->
+            <div class="bg-white rounded-xl p-6 shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-gray-800 flex items-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                        实时渲染预览 (1-bit Binary)
+                    </h2>
+                    <button id="btn-download" class="hidden text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        下载 Raw Bin
+                    </button>
+                </div>
+                
+                <div class="bg-gray-100 border rounded-lg p-4 min-h-[300px] flex justify-center items-center overflow-auto">
+                    <p id="preview-placeholder" class="text-gray-400">请先在左侧上传图片或切换到画板</p>
+                    <canvas id="canvas" class="border shadow-sm max-w-full hidden"></canvas>
+                    <!-- 隐藏的红通道画布，用于存储红色绘制数据 -->
+                    <canvas id="canvas-red"></canvas>
+                </div>
+                <p class="text-xs text-gray-500 mt-3">* 预览图展示处理后的像素点阵。红色画笔的内容会以红色显示，并单独打包到红色通道。</p>
+            </div>
+
+            <!-- 日志终端 -->
+            <div class="bg-gray-900 rounded-xl shadow-sm flex flex-col" style="height: 280px;">
+                <div class="bg-gray-800 px-4 py-2 border-b border-gray-700 flex justify-between items-center">
+                    <span class="text-sm font-medium text-gray-300 flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        终端交互日志
+                    </span>
+                    <button id="btn-clear-log" class="text-xs text-gray-500 hover:text-gray-300">清空日志</button>
+                </div>
+                <div id="log-container" class="flex-1 p-4 overflow-y-auto font-mono text-xs text-gray-300">
+                    <p class="text-gray-600" id="log-placeholder">暂无日志...</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    if (!('serial' in navigator)) {
+        document.getElementById('unsupported-alert').classList.remove('hidden');
+        document.getElementById('main-content').classList.add('opacity-50', 'pointer-events-none');
+        return;
+    }
+
+    // --- 全局状态 ---
+    let currentImage = null;
+    let binaryDataBlack = null;  // 黑色通道二进制
+    let binaryDataRed = null;    // 红色通道二进制
+    let port = null;
+    let reader = null;
+    let incomingBuffer = "";
+    let isSending = false;
+    let keepReading = false;
+
+    // --- 模式与画板状态 ---
+    let currentMode = 'image';
+    let isDrawing = false;
+    let drawColor = '#000000';  // '#000000' 黑 / '#FFFFFF' 白 / '#FF0000' 红
+    let drawSize = 4;
+    let lastX = 0;
+    let lastY = 0;
+
+    // --- DOM 元素引用 ---
+    const $ = id => document.getElementById(id);
+    const dropZone = $('drop-zone');
+    const imageUi = $('image-ui');
+    const drawUi = $('draw-ui');
+    const tabImage = $('tab-image');
+    const tabDraw = $('tab-draw');
+    const colorBlack = $('color-black');
+    const colorWhite = $('color-white');
+    const colorRed = $('color-red');
+    const imgChannel = $('img-channel');
+    const brushSize = $('brush-size');
+    const brushSizeVal = $('brush-size-val');
+    const btnClearCanvas = $('btn-clear-canvas');
+
+    const fileInput = $('file-input');
+    const originalSizeText = $('original-size');
+    const inputX = $('targetX');
+    const inputY = $('targetY');
+    const inputW = $('targetW');
+    const inputH = $('targetH');
+    const ditherAlgo = $('dither-algo');
+    const inputBaud = $('baudRate');
+    
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const canvasRed = $('canvas-red');
+    const ctxRed = canvasRed.getContext('2d', { willReadFrequently: true });
+    const previewPlaceholder = $('preview-placeholder');
+    
+    const btnConnect = $('btn-connect');
+    const btnDisconnect = $('btn-disconnect');
+    const btnSend = $('btn-send');
+    const btnCancel = $('btn-cancel');
+    const btnDownload = $('btn-download');
+    
+    const statusDot = $('status-dot');
+    const statusText = $('status-text');
+    const logContainer = $('log-container');
+    const logPlaceholder = $('log-placeholder');
+
+    // --- 日志系统 ---
+    function addLog(msg, type = 'info') {
+        if (logPlaceholder) logPlaceholder.style.display = 'none';
+        const time = new Date().toLocaleTimeString();
+        const div = document.createElement('div');
+        div.className = 'mb-1';
+        if (type === 'error') div.classList.add('text-red-400');
+        else if (type === 'success') div.classList.add('text-green-400');
+        else if (type === 'warn') div.classList.add('text-yellow-400');
+        else div.classList.add('text-blue-200');
+        div.innerHTML = `<span class="opacity-50 mr-2">[${time}]</span>${msg}`;
+        logContainer.appendChild(div);
+        logContainer.scrollTop = logContainer.scrollHeight;
+    }
+    $('btn-clear-log').addEventListener('click', () => logContainer.innerHTML = '');
+
+    // --- 提取二进制 (从指定 canvas，把非白色像素视为有色) ---
+    function extractBinaryFromCanvas(srcCanvas, srcCtx) {
+        const targetW = parseInt(inputW.value);
+        const targetH = parseInt(inputH.value);
+        if (targetW <= 0 || targetH <= 0) return null;
+
+        const imageData = srcCtx.getImageData(0, 0, targetW, targetH);
+        const data = imageData.data;
+        const byteWidth = Math.floor((targetW + 7) / 8);
+        const buffer = new Uint8Array(byteWidth * targetH);
+
+        for (let y = 0; y < targetH; y++) {
+            for (let x = 0; x < targetW; x++) {
+                const i = (y * targetW + x) * 4;
+                const isColored = (data[i] + data[i+1] + data[i+2]) / 3 < 128;
+                if (isColored) {
+                    const byteIdx = y * byteWidth + Math.floor(x / 8);
+                    const bitPos = 7 - (x % 8);
+                    buffer[byteIdx] |= (1 << bitPos);
+                }
+            }
+        }
+        return buffer;
+    }
+
+    // --- 图像处理核心算法 (多算法) ---
+    function processImage() {
+        if (currentMode === 'draw') {
+            extractBinaryFromDrawCanvas();
+            return;
+        }
+        if (!currentImage) return;
+
+        const targetW = parseInt(inputW.value);
+        const targetH = parseInt(inputH.value);
+        const algo = ditherAlgo.value;
+        if (targetW <= 0 || targetH <= 0) return;
+
+        // 缩放 + 垫白底
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvasRed.width = targetW;
+        canvasRed.height = targetH;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(currentImage, 0, 0, targetW, targetH);
+
+        const imageData = ctx.getImageData(0, 0, targetW, targetH);
+        const data = imageData.data;
+
+        // 灰度化
+        for (let i = 0; i < data.length; i += 4) {
+            const gray = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+            data[i] = data[i+1] = data[i+2] = gray;
+        }
+
+        // 二值化
+        if (algo === 'threshold') {
+            for (let i = 0; i < data.length; i += 4) {
+                const val = data[i] < 128 ? 0 : 255;
+                data[i] = data[i+1] = data[i+2] = val;
+            }
+        } else if (algo === 'floyd') {
+            for (let y = 0; y < targetH; y++) {
+                for (let x = 0; x < targetW; x++) {
+                    const i = (y * targetW + x) * 4;
+                    const oldVal = data[i];
+                    const newVal = oldVal < 128 ? 0 : 255;
+                    data[i] = data[i+1] = data[i+2] = newVal;
+                    const err = oldVal - newVal;
+                    const addErr = (idx, amount) => {
+                        if (idx >= 0 && idx < data.length) {
+                            let val = data[idx] + amount;
+                            if (val < 0) val = 0; else if (val > 255) val = 255;
+                            data[idx] = data[idx+1] = data[idx+2] = val;
+                        }
+                    };
+                    if (x + 1 < targetW) addErr(i + 4, err * 7 / 16);
+                    if (y + 1 < targetH) {
+                        if (x - 1 >= 0) addErr(i + (targetW - 1) * 4, err * 3 / 16);
+                        addErr(i + targetW * 4, err * 5 / 16);
+                        if (x + 1 < targetW) addErr(i + (targetW + 1) * 4, err * 1 / 16);
+                    }
+                }
+            }
+        } else if (algo === 'atkinson') {
+            for (let y = 0; y < targetH; y++) {
+                for (let x = 0; x < targetW; x++) {
+                    const i = (y * targetW + x) * 4;
+                    const oldVal = data[i];
+                    const newVal = oldVal < 128 ? 0 : 255;
+                    data[i] = data[i+1] = data[i+2] = newVal;
+                    const err8 = Math.floor((oldVal - newVal) / 8);
+                    const addErr = (dx, dy) => {
+                        const nx = x + dx, ny = y + dy;
+                        if (nx >= 0 && nx < targetW && ny < targetH) {
+                            const idx = (ny * targetW + nx) * 4;
+                            let val = data[idx] + err8;
+                            if (val < 0) val = 0; else if (val > 255) val = 255;
+                            data[idx] = data[idx+1] = data[idx+2] = val;
+                        }
+                    };
+                    addErr(1, 0); addErr(2, 0); addErr(-1, 1);
+                    addErr(0, 1); addErr(1, 1); addErr(0, 2);
+                }
+            }
+        } else if (algo === 'bayer') {
+            const bayerMatrix = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+            for (let y = 0; y < targetH; y++) {
+                for (let x = 0; x < targetW; x++) {
+                    const i = (y * targetW + x) * 4;
+                    const threshold = (bayerMatrix[y % 4][x % 4] + 0.5) * 16;
+                    data[i] = data[i+1] = data[i+2] = data[i] < threshold ? 0 : 255;
+                }
+            }
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+        // 红通道在图片模式下清白
+        ctxRed.fillStyle = '#FFFFFF';
+        ctxRed.fillRect(0, 0, targetW, targetH);
+
+        // 根据通道选择，决定输出到黑还是红
+        if (imgChannel.value === 'red') {
+            binaryDataRed = extractBinaryFromCanvas(canvas, ctx);
+            binaryDataBlack = null;
+        } else {
+            binaryDataBlack = extractBinaryFromCanvas(canvas, ctx);
+            binaryDataRed = null;
+        }
+        btnDownload.classList.remove('hidden');
+        updateSendButtonState();
+        previewPlaceholder.classList.add('hidden');
+        canvas.classList.remove('hidden');
+    }
+
+    // 从画板提取二进制 (黑/红双通道)
+    function extractBinaryFromDrawCanvas() {
+        binaryDataBlack = extractBinaryFromCanvas(canvas, ctx);
+        binaryDataRed = extractBinaryFromCanvas(canvasRed, ctxRed);
+        btnDownload.classList.remove('hidden');
+        updateSendButtonState();
+    }
+
+    // 监听算法/通道改变
+    ditherAlgo.addEventListener('change', () => { if (currentMode === 'image') processImage(); });
+    imgChannel.addEventListener('change', () => { if (currentMode === 'image') processImage(); });
+
+    // --- 画板功能实现 ---
+    function initBlankCanvas() {
+        const targetW = parseInt(inputW.value);
+        const targetH = parseInt(inputH.value);
+        if (targetW <= 0 || targetH <= 0) return;
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvasRed.width = targetW;
+        canvasRed.height = targetH;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctxRed.fillStyle = '#FFFFFF';
+        ctxRed.fillRect(0, 0, targetW, targetH);
+        binaryDataBlack = null;
+        binaryDataRed = null;
+        updateSendButtonState();
+    }
+
+    function getCanvasCoordinates(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+    }
+
+    function startDrawing(e) {
+        if (currentMode !== 'draw') return;
+        e.preventDefault();
+        isDrawing = true;
+        const pos = getCanvasCoordinates(e);
+        lastX = pos.x;
+        lastY = pos.y;
+        // 红色画笔同时画到红通道canvas
+        const targetCtx = drawColor === '#FF0000' ? ctxRed : ctx;
+        targetCtx.beginPath();
+        targetCtx.fillStyle = drawColor;
+        targetCtx.arc(lastX, lastY, drawSize / 2, 0, Math.PI * 2);
+        targetCtx.fill();
+        // 主canvas也画一份用于预览显示
+        if (drawColor === '#FF0000') {
+            ctx.beginPath();
+            ctx.fillStyle = '#FF0000';
+            ctx.arc(lastX, lastY, drawSize / 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function draw(e) {
+        if (!isDrawing || currentMode !== 'draw') return;
+        e.preventDefault();
+        const pos = getCanvasCoordinates(e);
+        // 红色画笔同时画到红通道canvas
+        const targetCtx = drawColor === '#FF0000' ? ctxRed : ctx;
+        targetCtx.beginPath();
+        targetCtx.moveTo(lastX, lastY);
+        targetCtx.lineTo(pos.x, pos.y);
+        targetCtx.strokeStyle = drawColor;
+        targetCtx.lineWidth = drawSize;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+        targetCtx.stroke();
+        // 主canvas也画一份用于预览显示
+        if (drawColor === '#FF0000') {
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.strokeStyle = '#FF0000';
+            ctx.lineWidth = drawSize;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+        }
+        lastX = pos.x;
+        lastY = pos.y;
+    }
+
+    function stopDrawing() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        extractBinaryFromDrawCanvas();
+    }
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mouseout', stopDrawing);
+    canvas.addEventListener('touchstart', startDrawing, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', stopDrawing);
+    canvas.addEventListener('touchcancel', stopDrawing);
+
+    // --- 选项卡与工具栏逻辑 ---
+    tabImage.addEventListener('click', () => {
+        currentMode = 'image';
+        tabImage.classList.replace('bg-gray-50', 'bg-blue-50');
+        tabImage.classList.replace('text-gray-600', 'text-blue-600');
+        tabDraw.classList.replace('bg-blue-50', 'bg-gray-50');
+        tabDraw.classList.replace('text-blue-600', 'text-gray-600');
+        imageUi.classList.remove('hidden');
+        drawUi.classList.add('hidden');
+        canvas.style.cursor = 'default';
+        canvas.style.touchAction = 'auto';
+        ditherAlgo.disabled = false;
+        processImage(); 
+    });
+
+    tabDraw.addEventListener('click', () => {
+        currentMode = 'draw';
+        tabDraw.classList.replace('bg-gray-50', 'bg-blue-50');
+        tabDraw.classList.replace('text-gray-600', 'text-blue-600');
+        tabImage.classList.replace('bg-blue-50', 'bg-gray-50');
+        tabImage.classList.replace('text-blue-600', 'text-gray-600');
+        imageUi.classList.add('hidden');
+        drawUi.classList.remove('hidden');
+        canvas.style.cursor = 'crosshair';
+        canvas.style.touchAction = 'none';
+        ditherAlgo.disabled = true;
+        initBlankCanvas(); 
+        previewPlaceholder.classList.add('hidden');
+        canvas.classList.remove('hidden');
+    });
+
+    function updateBrushSelection() {
+        const map = { '#000000': colorBlack, '#FFFFFF': colorWhite, '#FF0000': colorRed };
+        Object.values(map).forEach(b => { b.classList.remove('border-blue-500'); b.classList.add('border-gray-300'); });
+        if (map[drawColor]) { map[drawColor].classList.add('border-blue-500'); map[drawColor].classList.remove('border-gray-300'); }
+    }
+
+    colorBlack.addEventListener('click', () => { drawColor = '#000000'; updateBrushSelection(); });
+    colorWhite.addEventListener('click', () => { drawColor = '#FFFFFF'; updateBrushSelection(); });
+    colorRed.addEventListener('click', () => { drawColor = '#FF0000'; updateBrushSelection(); });
+
+    brushSize.addEventListener('input', (e) => {
+        drawSize = e.target.value;
+        brushSizeVal.textContent = drawSize;
+    });
+
+    btnClearCanvas.addEventListener('click', () => {
+        initBlankCanvas();
+        addLog('画板已清空', 'info');
+    });
+
+    // --- 文件上传处理 ---
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    currentImage = img;
+                    inputW.value = img.width;
+                    inputH.value = img.height;
+                    originalSizeText.textContent = `原图尺寸: ${img.width} x ${img.height}`;
+                    originalSizeText.classList.remove('hidden');
+                    addLog(`图片已加载: ${file.name} (${img.width}x${img.height})`, 'success');
+                    processImage();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    [inputW, inputH].forEach(input => {
+        input.addEventListener('change', () => {
+            if (currentMode === 'image') processImage();
+            else initBlankCanvas();
+        });
+    });
+
+    // --- 串口交互逻辑 ---
+    function updateSendButtonState() {
+        const hasData = binaryDataBlack || binaryDataRed;
+        if (port && hasData && !isSending) {
+            btnSend.disabled = false;
+            btnSend.classList.remove('bg-gray-400', 'cursor-not-allowed');
+            btnSend.classList.add('bg-green-600', 'hover:bg-green-700');
+            const total = (binaryDataBlack?binaryDataBlack.length:0) + (binaryDataRed?binaryDataRed.length:0);
+            btnSend.innerHTML = `<svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> 发送数据到屏幕 (${total} B)`;
+        } else {
+            btnSend.disabled = true;
+            btnSend.classList.add('bg-gray-400', 'cursor-not-allowed');
+            btnSend.classList.remove('bg-green-600', 'hover:bg-green-700');
+            btnSend.innerHTML = `<svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> 发送数据到屏幕`;
+        }
+    }
+
+    async function readLoop() {
+        keepReading = true;
+        while (port && port.readable && keepReading) {
+            reader = port.readable.getReader();
+            const decoder = new TextDecoder();
+            try {
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    incomingBuffer += decoder.decode(value, { stream: true });
+                }
+            } catch (error) {
+                addLog(`读取流断开或错误: ${error.message}`, 'error');
+            } finally {
+                reader.releaseLock();
+            }
+        }
+    }
+
+    btnConnect.addEventListener('click', async () => {
+        try {
+            port = await navigator.serial.requestPort();
+            const baudRate = parseInt(inputBaud.value);
+            await port.open({ baudRate: baudRate });
+            statusDot.classList.replace('bg-red-500', 'bg-green-500');
+            statusText.textContent = '串口已连接';
+            addLog(`串口已连接，波特率: ${baudRate}`, 'success');
+            btnConnect.classList.add('hidden');
+            btnDisconnect.classList.remove('hidden');
+            inputBaud.disabled = true;
+            updateSendButtonState();
+            readLoop();
+        } catch (err) {
+            addLog(`串口连接失败: ${err.message}`, 'error');
+        }
+    });
+
+    btnDisconnect.addEventListener('click', async () => {
+        keepReading = false;
+        if (reader) await reader.cancel();
+        if (port) {
+            await port.close();
+            port = null;
+            statusDot.classList.replace('bg-green-500', 'bg-red-500');
+            statusText.textContent = '串口未连接';
+            addLog('串口已断开');
+            btnDisconnect.classList.add('hidden');
+            btnConnect.classList.remove('hidden');
+            inputBaud.disabled = false;
+            updateSendButtonState();
+        }
+    });
+
+    function waitForString(targetStr, timeoutMs = 15000) {
+        return new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error(`等待超时: 寻找 "${targetStr}"`)), timeoutMs);
+            const checkBuffer = () => {
+                if (!isSending) { clearTimeout(timeout); return reject(new Error("操作已被用户取消")); }
+                if (incomingBuffer.includes(targetStr)) {
+                    clearTimeout(timeout);
+                    const idx = incomingBuffer.indexOf(targetStr);
+                    incomingBuffer = incomingBuffer.substring(idx + targetStr.length);
+                    resolve();
+                } else if (incomingBuffer.includes("ERROR")) {
+                    clearTimeout(timeout);
+                    reject(new Error("收到下位机 ERROR 反馈"));
+                } else {
+                    requestAnimationFrame(checkBuffer);
+                }
+            };
+            checkBuffer();
+        });
+    }
+
+    // 发送单个通道的数据
+    async function sendChannel(cmd, binData) {
+        const x = inputX.value, y = inputY.value, w = inputW.value, h = inputH.value;
+        const header = `${cmd}:${x},${y},${w},${h}:`;
+        addLog(`发送指令头: ${header}`);
+        const textEncoder = new TextEncoder();
+        const writer = port.writable.getWriter();
+        await writer.write(textEncoder.encode(header));
+        writer.releaseLock();
+        addLog("等待下位机就绪 (READY)...");
+        await waitForString("READY:");
+        addLog(`开始发送二进制流 (${binData.length} 字节)...`);
+        const binWriter = port.writable.getWriter();
+        const chunkSize = 1024;
+        for (let i = 0; i < binData.length; i += chunkSize) {
+            if (!isSending) throw new Error("发送已终止");
+            await binWriter.write(binData.slice(i, i + chunkSize));
+        }
+        binWriter.releaseLock();
+        addLog("数据发送完毕，等待 Done!...");
+        await waitForString("Done!", 30000);
+    }
+
+    btnSend.addEventListener('click', async () => {
+        if (!port || (!binaryDataBlack && !binaryDataRed)) return;
+        isSending = true;
+        btnSend.classList.add('hidden');
+        btnCancel.classList.remove('hidden');
+        btnDisconnect.disabled = true;
+        incomingBuffer = "";
+
+        try {
+            addLog("正在重置下位机，等待 2 秒...");
+            await new Promise(r => setTimeout(r, 2000));
+
+            const textEncoder = new TextEncoder();
+
+            // 1. 清屏
+            addLog("发送 CLEAR...");
+            const wClear = port.writable.getWriter();
+            await wClear.write(textEncoder.encode("CLEAR:"));
+            wClear.releaseLock();
+            await waitForString("Done!");
+
+            // 2. 发送黑色通道
+            if (binaryDataBlack) {
+                addLog("--- 发送黑色通道 ---");
+                await sendChannel("DRAWB", binaryDataBlack);
+            }
+
+            // 3. 发送红色通道
+            if (binaryDataRed) {
+                addLog("--- 发送红色通道 ---");
+                await sendChannel("DRAWR", binaryDataRed);
+            }
+
+            // 4. 刷新显示
+            addLog("发送 SHOW (刷新屏幕)...");
+            const wShow = port.writable.getWriter();
+            await wShow.write(textEncoder.encode("SHOW:"));
+            wShow.releaseLock();
+            await waitForString("Done!", 120000);
+
+            addLog("✅ 传图任务圆满完成！", 'success');
+        } catch (err) {
+            addLog(`❌ 发送中止: ${err.message}`, 'error');
+        } finally {
+            isSending = false;
+            btnCancel.classList.add('hidden');
+            btnSend.classList.remove('hidden');
+            btnDisconnect.disabled = false;
+            updateSendButtonState();
+        }
+    });
+
+    btnCancel.addEventListener('click', () => {
+        isSending = false;
+        addLog("用户已主动取消发送任务", 'warn');
+    });
+
+    btnDownload.addEventListener('click', () => {
+        const targetW = inputW.value;
+        const targetH = inputH.value;
+        if (binaryDataBlack) {
+            const blob = new Blob([binaryDataBlack], { type: "application/octet-stream" });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `eink_black_${targetW}x${targetH}.bin`;
+            a.click();
+        }
+        if (binaryDataRed) {
+            const blob = new Blob([binaryDataRed], { type: "application/octet-stream" });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `eink_red_${targetW}x${targetH}.bin`;
+            a.click();
+        }
+        addLog("已下载生成的二进制调试文件");
+    });
+});
+</script>
+</body>
+</html>
