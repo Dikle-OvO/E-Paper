@@ -65,6 +65,7 @@
                         <select id="img-channel" class="w-full border border-gray-300 rounded-md p-2 text-sm">
                             <option value="black">黑色通道（替换）</option>
                             <option value="red">红色通道（替换）</option>
+                            <option value="split">颜色拆分（自动黑+红）</option>
                         </select>
                         <div id="channel-hint" class="text-xs px-2 py-1.5 rounded bg-gray-100 text-gray-600">
                             下次上传将写入: <span class="font-bold">黑色通道</span>
@@ -448,6 +449,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const algo = $('dither-algo').value;
         const channel = $('img-channel').value;
 
+        // 颜色拆分模式: 按像素颜色自动分发到黑/红通道
+        if (channel === 'split') {
+            processImageSplit(px, py, pw, ph);
+            return;
+        }
+
         // 1. 在临时画布上处理图片 (缩放+抖动)
         const tmp = document.createElement('canvas');
         tmp.width = pw; tmp.height = ph;
@@ -469,6 +476,69 @@ document.addEventListener('DOMContentLoaded', () => {
         log(`图片已写入<${channel === 'red' ? 'span style="color:#dc2626"' : 'span style="color:#1f2937"'}>${channel === 'red' ? '红色' : '黑色'}通道</${channel === 'red' ? 'span' : 'span'}> (${pw}×${ph} → 位置 ${px},${py})`);
 
         // 3. 更新预览和二进制
+        renderPreview();
+        extractAllBinary();
+        $('btn-download').classList.remove('hidden');
+    }
+
+    // ===== 颜色拆分: 自动按颜色分发到黑/红通道 =====
+    function processImageSplit(px, py, pw, ph) {
+        // 1. 缩放到目标尺寸
+        const tmp = document.createElement('canvas');
+        tmp.width = pw; tmp.height = ph;
+        const tmpCtx = tmp.getContext('2d', { willReadFrequently: true });
+        tmpCtx.fillStyle = '#FFFFFF';
+        tmpCtx.fillRect(0, 0, pw, ph);
+        tmpCtx.drawImage(currentImage, 0, 0, pw, ph);
+
+        const origData = tmpCtx.getImageData(0, 0, pw, ph);
+        const od = origData.data;
+
+        // 2. 分别生成黑/红通道画布
+        const blkData = tmpCtx.createImageData(pw, ph);
+        const redData = tmpCtx.createImageData(pw, ph);
+        const bd = blkData.data, rd = redData.data;
+
+        let blackCount = 0, redCount = 0;
+
+        for (let i = 0; i < od.length; i += 4) {
+            const r = od[i], g = od[i+1], b = od[i+2];
+            const brightness = (r + g + b) / 3;
+            const isRed = (r > 100 && r - g > 40 && r - b > 40);
+            const isBlack = (brightness < 128 && !isRed);
+
+            // 黑通道: 黑色像素→黑, 其他→白
+            bd[i] = bd[i+1] = bd[i+2] = isBlack ? 0 : 255;
+            bd[i+3] = 255;
+
+            // 红通道: 红色像素→黑(表示红), 其他→白
+            rd[i] = rd[i+1] = rd[i+2] = isRed ? 0 : 255;
+            rd[i+3] = 255;
+
+            if (isBlack) blackCount++;
+            if (isRed) redCount++;
+        }
+
+        // 3. 贴到临时画布
+        const tmpBlack = document.createElement('canvas');
+        tmpBlack.width = pw; tmpBlack.height = ph;
+        tmpBlack.getContext('2d').putImageData(blkData, 0, 0);
+
+        const tmpRed = document.createElement('canvas');
+        tmpRed.width = pw; tmpRed.height = ph;
+        tmpRed.getContext('2d').putImageData(redData, 0, 0);
+
+        // 4. 清空并贴到对应通道
+        ctxBlack.fillStyle = '#FFFFFF';
+        ctxBlack.fillRect(0, 0, SCREEN_W, SCREEN_H);
+        ctxBlack.drawImage(tmpBlack, px, py);
+
+        ctxRed.fillStyle = '#FFFFFF';
+        ctxRed.fillRect(0, 0, SCREEN_W, SCREEN_H);
+        ctxRed.drawImage(tmpRed, px, py);
+
+        log(`颜色拆分完成: <span style="color:#1f2937">黑色 ${blackCount} 像素</span> + <span style="color:#dc2626">红色 ${redCount} 像素</span> (${pw}×${ph} → 位置 ${px},${py})`, 'success');
+
         renderPreview();
         extractAllBinary();
         $('btn-download').classList.remove('hidden');
@@ -1022,8 +1092,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateChannelHint() {
         const ch = $('img-channel').value;
         const hint = $('channel-hint');
-        const chName = ch === 'red' ? '红色通道' : '黑色通道';
-        const bgColor = ch === 'red' ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-600';
+        let chName, bgColor;
+        if (ch === 'split') {
+            chName = '颜色拆分 (黑+红)';
+            bgColor = 'bg-purple-50 text-purple-600';
+        } else if (ch === 'red') {
+            chName = '红色通道';
+            bgColor = 'bg-red-50 text-red-600';
+        } else {
+            chName = '黑色通道';
+            bgColor = 'bg-gray-100 text-gray-600';
+        }
         hint.className = `text-xs px-2 py-1.5 rounded ${bgColor}`;
         hint.innerHTML = `下次上传将写入: <span class="font-bold">${chName}</span>`;
         // 有图片时显示"应用到通道"按钮
