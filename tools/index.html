@@ -44,9 +44,11 @@
             <!-- 内容源 -->
             <div class="bg-white rounded-xl p-5 shadow-sm">
                 <h2 class="text-base font-semibold text-gray-800 mb-4">内容源</h2>
-                <div class="flex space-x-2 mb-4">
-                    <button id="tab-image" class="flex-1 py-2 text-sm font-medium bg-blue-50 text-blue-600 rounded-md">上传图片</button>
-                    <button id="tab-draw" class="flex-1 py-2 text-sm font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md">手绘涂鸦</button>
+                <div class="grid grid-cols-4 gap-2 mb-4">
+                    <button id="tab-image" class="py-2 text-xs font-medium bg-blue-50 text-blue-600 rounded-md">图片</button>
+                    <button id="tab-draw" class="py-2 text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md">手绘</button>
+                    <button id="tab-pixel" class="py-2 text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md">像素画</button>
+                    <button id="tab-design" class="py-2 text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md">设计</button>
                 </div>
 
                 <!-- 图片上传 -->
@@ -88,6 +90,76 @@
                         <label class="block text-xs font-medium text-gray-600 mb-1">笔刷: <span id="brush-size-val">4</span>px</label>
                         <input type="range" id="brush-size" min="1" max="30" value="4" class="w-full accent-blue-600">
                     </div>
+                </div>
+
+                <!-- 像素画 -->
+                <div id="pixel-ui" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">填充颜色</label>
+                        <div class="flex space-x-3 items-center">
+                            <button id="pixel-color-black" class="w-8 h-8 rounded-full bg-black border-2 border-blue-500"></button>
+                            <button id="pixel-color-white" class="w-8 h-8 rounded-full bg-white border-2 border-gray-300"></button>
+                            <button id="pixel-color-red" class="w-8 h-8 rounded-full bg-red-600 border-2 border-gray-300"></button>
+                            <span class="text-xs text-gray-400">黑/白→黑通道，红→红通道</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">像素块大小: <span id="pixel-size-val">8</span>px</label>
+                        <input type="range" id="pixel-size" min="2" max="20" value="8" step="2" class="w-full accent-blue-600">
+                        <p class="text-xs text-gray-400 mt-1">每格 8px = 50×37 网格</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <input type="checkbox" id="pixel-grid" checked class="accent-blue-600">
+                        <label for="pixel-grid" class="text-xs text-gray-600">显示网格线</label>
+                    </div>
+                </div>
+
+                <!-- 设计 -->
+                <div id="design-ui" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">工具</label>
+                        <select id="design-tool" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                            <option value="select">选择 / 移动</option>
+                            <option value="rect">矩形 (描边)</option>
+                            <option value="rect-fill">矩形 (填充)</option>
+                            <option value="circle">圆形 (描边)</option>
+                            <option value="circle-fill">圆形 (填充)</option>
+                            <option value="line">直线</option>
+                            <option value="text">文字</option>
+                            <option value="image">贴图</option>
+                        </select>
+                    </div>
+                    <div id="design-color-row">
+                        <label class="block text-xs font-medium text-gray-600 mb-2">颜色</label>
+                        <div class="flex space-x-3 items-center">
+                            <button id="design-color-black" class="w-8 h-8 rounded-full bg-black border-2 border-blue-500"></button>
+                            <button id="design-color-white" class="w-8 h-8 rounded-full bg-white border-2 border-gray-300"></button>
+                            <button id="design-color-red" class="w-8 h-8 rounded-full bg-red-600 border-2 border-gray-300"></button>
+                        </div>
+                    </div>
+                    <div id="design-stroke-row">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">线宽: <span id="design-stroke-val">2</span>px</label>
+                        <input type="range" id="design-stroke" min="1" max="10" value="2" class="w-full accent-blue-600">
+                    </div>
+                    <div id="design-text-row" class="hidden">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">文字内容</label>
+                        <input type="text" id="design-text" placeholder="输入文字..." class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                        <label class="block text-xs font-medium text-gray-600 mb-1 mt-2">字号: <span id="design-font-val">16</span>px</label>
+                        <input type="range" id="design-font" min="8" max="48" value="16" class="w-full accent-blue-600">
+                    </div>
+                    <div id="design-image-row" class="hidden">
+                        <button id="design-upload-btn" class="w-full bg-gray-100 text-gray-700 text-xs font-medium py-2 rounded-md hover:bg-gray-200 border border-gray-300">选择图片</button>
+                        <input type="file" id="design-file-input" accept="image/png, image/jpeg, image/bmp" class="hidden">
+                        <p class="text-xs text-gray-400 mt-1">选择后点击画布放置图片</p>
+                    </div>
+
+                    <!-- 元素列表 -->
+                    <div id="design-elem-list-row" class="hidden border-t pt-3 mt-2">
+                        <label class="block text-xs font-medium text-gray-600 mb-2">元素列表 (<span id="elem-count">0</span>)</label>
+                        <div id="elem-list" class="space-y-1 max-h-32 overflow-y-auto"></div>
+                        <button id="btn-delete-elem" class="hidden w-full bg-red-50 text-red-600 text-xs font-medium py-1.5 rounded-md hover:bg-red-100 border border-red-200 mt-2">删除选中元素</button>
+                    </div>
+                    <button id="btn-commit-design" class="hidden w-full bg-green-600 text-white text-xs font-medium py-2 rounded-md hover:bg-green-500">应用到通道 (合并到画布)</button>
                 </div>
             </div>
 
@@ -211,6 +283,17 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentMode = 'image';
     let previewMode = 'all'; // all / black / red
     let isDrawing = false, drawColor = '#000000', drawSize = 4, lastX = 0, lastY = 0;
+    // 像素画状态
+    let pixelSize = 8, pixelColor = '#000000', pixelShowGrid = true;
+    // 设计模式状态
+    let designTool = 'rect', designColor = '#000000', designStroke = 2;
+    let designStartX = 0, designStartY = 0, designFontSize = 16;
+    let designImage = null;
+    // 元素列表架构
+    let designElements = [];   // {id, type, x, y, w, h, color, stroke, text, fontSize, image}
+    let selectedElem = null;   // 当前选中的元素
+    let isDragging = false, dragOffsetX = 0, dragOffsetY = 0;
+    let nextElemId = 1;
 
     // ===== DOM =====
     const $ = id => document.getElementById(id);
@@ -404,40 +487,70 @@ document.addEventListener('DOMContentLoaded', () => {
         return { x, y };
     }
 
+    // ===== Canvas 事件分发 =====
+    function getColorTarget(color) {
+        return color === '#FF0000' ? ctxRed : ctxBlack;
+    }
+
     function startDraw(e) {
-        if (currentMode !== 'draw') return;
-        e.preventDefault(); isDrawing = true;
-        const p = getCoords(e); lastX = p.x; lastY = p.y;
-        const targetCtx = drawColor === '#FF0000' ? ctxRed : ctxBlack;
-        targetCtx.fillStyle = drawColor;
-        targetCtx.beginPath();
-        targetCtx.arc(p.x, p.y, drawSize / 2, 0, Math.PI * 2);
-        targetCtx.fill();
-        renderPreview();
+        if (currentMode === 'image') return;
+        e.preventDefault();
+        const p = getCoords(e);
+        lastX = p.x; lastY = p.y;
+
+        if (currentMode === 'draw') {
+            isDrawing = true;
+            const targetCtx = getColorTarget(drawColor);
+            targetCtx.fillStyle = drawColor;
+            targetCtx.beginPath();
+            targetCtx.arc(p.x, p.y, drawSize / 2, 0, Math.PI * 2);
+            targetCtx.fill();
+            renderPreview();
+        } else if (currentMode === 'pixel') {
+            isDrawing = true;
+            paintPixel(p.x, p.y);
+        } else if (currentMode === 'design') {
+            handleDesignStart(p.x, p.y);
+        }
     }
 
     function doDraw(e) {
-        if (!isDrawing || currentMode !== 'draw') return;
+        if (currentMode === 'image') return;
         e.preventDefault();
         const p = getCoords(e);
-        const targetCtx = drawColor === '#FF0000' ? ctxRed : ctxBlack;
-        targetCtx.strokeStyle = drawColor;
-        targetCtx.lineWidth = drawSize;
-        targetCtx.lineCap = 'round';
-        targetCtx.lineJoin = 'round';
-        targetCtx.beginPath();
-        targetCtx.moveTo(lastX, lastY);
-        targetCtx.lineTo(p.x, p.y);
-        targetCtx.stroke();
-        lastX = p.x; lastY = p.y;
-        renderPreview();
+
+        if (currentMode === 'draw' && isDrawing) {
+            const targetCtx = getColorTarget(drawColor);
+            targetCtx.strokeStyle = drawColor;
+            targetCtx.lineWidth = drawSize;
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+            targetCtx.beginPath();
+            targetCtx.moveTo(lastX, lastY);
+            targetCtx.lineTo(p.x, p.y);
+            targetCtx.stroke();
+            lastX = p.x; lastY = p.y;
+            renderPreview();
+        } else if (currentMode === 'pixel' && isDrawing) {
+            paintPixel(p.x, p.y);
+        } else if (currentMode === 'design' && (isDrawing || isDragging)) {
+            lastX = p.x; lastY = p.y;
+            handleDesignMove(p.x, p.y);
+        }
     }
 
     function endDraw() {
+        if (currentMode === 'design') {
+            handleDesignEnd();
+            // 设计模式元素未 commit 时不提取二进制
+            return;
+        }
         if (!isDrawing) return;
         isDrawing = false;
-        extractAllBinary();
-        $('btn-download').classList.remove('hidden');
+        if (currentMode !== 'image') {
+            extractAllBinary();
+            $('btn-download').classList.remove('hidden');
+        }
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -448,27 +561,316 @@ document.addEventListener('DOMContentLoaded', () => {
     canvas.addEventListener('touchmove', doDraw, { passive: false });
     canvas.addEventListener('touchend', endDraw);
 
-    // ===== Tab 切换 =====
-    $('tab-image').addEventListener('click', () => {
-        currentMode = 'image';
-        $('tab-image').className = 'flex-1 py-2 text-sm font-medium bg-blue-50 text-blue-600 rounded-md';
-        $('tab-draw').className = 'flex-1 py-2 text-sm font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md';
-        $('image-ui').classList.remove('hidden');
-        $('draw-ui').classList.add('hidden');
-        $('dither-algo').disabled = false;
-        updateChannelHint();
-        log('切换到图片模式（通道数据保留）');
-    });
+    // ===== 像素画绘制 =====
+    function paintPixel(cx, cy) {
+        const col = Math.floor(cx / pixelSize);
+        const row = Math.floor(cy / pixelSize);
+        const px = col * pixelSize;
+        const py = row * pixelSize;
+        const targetCtx = getColorTarget(pixelColor);
+        targetCtx.fillStyle = pixelColor;
+        targetCtx.fillRect(px, py, pixelSize, pixelSize);
+        renderPreviewWithGrid();
+    }
 
-    $('tab-draw').addEventListener('click', () => {
-        currentMode = 'draw';
-        $('tab-draw').className = 'flex-1 py-2 text-sm font-medium bg-blue-50 text-blue-600 rounded-md';
-        $('tab-image').className = 'flex-1 py-2 text-sm font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md';
-        $('image-ui').classList.add('hidden');
-        $('draw-ui').classList.remove('hidden');
-        $('dither-algo').disabled = true;
-        $('btn-apply-channel').classList.add('hidden');
-        log('切换到画板模式（通道数据保留）');
+    function renderPreviewWithGrid() {
+        renderPreview();
+        if (currentMode === 'pixel' && pixelShowGrid) {
+            ctx.strokeStyle = 'rgba(100,150,255,0.3)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= SCREEN_W; x += pixelSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SCREEN_H); ctx.stroke();
+            }
+            for (let y = 0; y <= SCREEN_H; y += pixelSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SCREEN_W, y); ctx.stroke();
+            }
+        }
+    }
+
+    // ===== 设计模式: 元素系统 =====
+    function renderDesignOverlay(tempElem) {
+        // 先画通道预览
+        renderPreview();
+        // 再画所有已提交的设计元素
+        const all = [...designElements, ...(tempElem ? [tempElem] : [])];
+        all.forEach(el => drawElemOnCtx(el));
+        // 画选中框
+        if (selectedElem) drawSelectionBox(selectedElem);
+    }
+
+    function drawElemOnCtx(elem, c = ctx) {
+        c.strokeStyle = elem.color;
+        c.fillStyle = elem.color;
+        c.lineWidth = elem.stroke || 2;
+        const { type, x, y, w, h } = elem;
+
+        if (type === 'rect') {
+            c.strokeRect(x, y, w, h);
+        } else if (type === 'rect-fill') {
+            c.fillRect(x, y, w, h);
+        } else if (type === 'circle' || type === 'circle-fill') {
+            c.beginPath();
+            c.ellipse(x + w/2, y + h/2, Math.abs(w/2), Math.abs(h/2), 0, 0, Math.PI * 2);
+            if (type === 'circle-fill') c.fill(); else c.stroke();
+        } else if (type === 'line') {
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(x, y); c.lineTo(x + w, y + h);
+            c.stroke();
+        } else if (type === 'text') {
+            c.font = `${elem.fontSize}px sans-serif`;
+            c.textBaseline = 'top';
+            c.fillText(elem.text, x, y);
+        } else if (type === 'image' && elem.image) {
+            c.drawImage(elem.image, x, y);
+        }
+    }
+
+    function drawSelectionBox(elem) {
+        const bb = getElemBounds(elem);
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(bb.x - 2, bb.y - 2, bb.w + 4, bb.h + 4);
+        ctx.setLineDash([]);
+    }
+
+    // 获取元素包围盒 (标准化)
+    function getElemBounds(elem) {
+        const { x, y, w, h } = elem;
+        if (elem.type === 'line') {
+            return {
+                x: Math.min(x, x + w), y: Math.min(y, y + h),
+                w: Math.abs(w), h: Math.abs(h)
+            };
+        }
+        if (elem.type === 'text') {
+            const tw = elem.text.length * elem.fontSize * 0.6;
+            return { x, y, w: tw, h: elem.fontSize * 1.2 };
+        }
+        return {
+            x: Math.min(x, x + w), y: Math.min(y, y + h),
+            w: Math.abs(w), h: Math.abs(h)
+        };
+    }
+
+    // 命中测试: 点击是否在元素内
+    function hitTest(px, py) {
+        // 从后往前检测 (后画的在上层)
+        for (let i = designElements.length - 1; i >= 0; i--) {
+            const bb = getElemBounds(designElements[i]);
+            if (px >= bb.x && px <= bb.x + bb.w && py >= bb.y && py <= bb.y + bb.h) {
+                return designElements[i];
+            }
+        }
+        return null;
+    }
+
+    function handleDesignStart(x, y) {
+        const tool = designTool;
+
+        // 选择工具: 点击选中或开始拖拽
+        if (tool === 'select') {
+            const hit = hitTest(x, y);
+            if (hit) {
+                selectedElem = hit;
+                isDragging = true;
+                const bb = getElemBounds(hit);
+                dragOffsetX = x - bb.x;
+                dragOffsetY = y - bb.y;
+            } else {
+                selectedElem = null;
+            }
+            updateElemListUI();
+            renderDesignOverlay();
+            return;
+        }
+
+        // 文字: 点击放置
+        if (tool === 'text') {
+            const text = $('design-text').value;
+            if (!text) { log('请先输入文字内容', 'warn'); return; }
+            const elem = { id: nextElemId++, type: 'text', x, y, w: 0, h: 0,
+                           color: designColor, text, fontSize: designFontSize };
+            designElements.push(elem);
+            selectedElem = elem;
+            renderDesignOverlay();
+            updateElemListUI();
+            log(`文字 "${text}" 已添加`, 'success');
+            return;
+        }
+
+        // 贴图: 点击放置
+        if (tool === 'image') {
+            if (!designImage) { log('请先选择图片', 'warn'); return; }
+            const elem = { id: nextElemId++, type: 'image', x, y,
+                           w: designImage.width, h: designImage.height,
+                           color: designColor, image: designImage };
+            designElements.push(elem);
+            selectedElem = elem;
+            renderDesignOverlay();
+            updateElemListUI();
+            log(`图片已添加 (${designImage.width}×${designImage.height})`, 'success');
+            return;
+        }
+
+        // 形状工具: 开始拖拽
+        isDrawing = true;
+        designStartX = x; designStartY = y;
+    }
+
+    function handleDesignMove(x, y) {
+        // 拖拽选中元素
+        if (designTool === 'select' && isDragging && selectedElem) {
+            const bb = getElemBounds(selectedElem);
+            const newX = x - dragOffsetX;
+            const newY = y - dragOffsetY;
+            // 移动元素 (保持 w/h 不变)
+            if (selectedElem.type === 'line') {
+                selectedElem.w += newX - bb.x;
+                selectedElem.h += newY - bb.y;
+                selectedElem.x = newX;
+                selectedElem.y = newY;
+            } else {
+                selectedElem.x = newX;
+                selectedElem.y = newY;
+            }
+            renderDesignOverlay();
+            return;
+        }
+
+        // 形状拖拽预览
+        if (!isDrawing) return;
+        const w = x - designStartX, h = y - designStartY;
+        const tempElem = { type: designTool, x: designStartX, y: designStartY, w, h,
+                           color: designColor, stroke: designStroke };
+        renderDesignOverlay(tempElem);
+    }
+
+    function handleDesignEnd() {
+        if (designTool === 'select') {
+            isDragging = false;
+            return;
+        }
+        if (!isDrawing) return;
+        isDrawing = false;
+
+        const tool = designTool;
+        if (tool === 'text' || tool === 'image') return;
+
+        const ex = lastX, ey = lastY;
+        const w = ex - designStartX, h = ey - designStartY;
+
+        // 太小的形状忽略
+        if (Math.abs(w) < 3 && Math.abs(h) < 3) return;
+
+        const elem = { id: nextElemId++, type: tool, x: designStartX, y: designStartY, w, h,
+                       color: designColor, stroke: designStroke };
+        designElements.push(elem);
+        selectedElem = elem;
+        renderDesignOverlay();
+        updateElemListUI();
+        log(`${tool} 已添加`, 'success');
+    }
+
+    // 元素列表 UI
+    function updateElemListUI() {
+        const listEl = $('elem-list');
+        const countEl = $('elem-count');
+        const listRow = $('design-elem-list-row');
+        const commitBtn = $('btn-commit-design');
+        const delBtn = $('btn-delete-elem');
+
+        countEl.textContent = designElements.length;
+        listEl.innerHTML = '';
+
+        if (designElements.length === 0) {
+            listRow.classList.add('hidden');
+            commitBtn.classList.add('hidden');
+            return;
+        }
+        listRow.classList.remove('hidden');
+        commitBtn.classList.remove('hidden');
+
+        const typeNames = {
+            'rect': '矩形', 'rect-fill': '填充矩形', 'circle': '圆', 'circle-fill': '填充圆',
+            'line': '直线', 'text': '文字', 'image': '图片'
+        };
+
+        designElements.forEach((el, idx) => {
+            const row = document.createElement('div');
+            const isSelected = selectedElem && selectedElem.id === el.id;
+            row.className = `flex items-center justify-between text-xs px-2 py-1 rounded cursor-pointer ${isSelected ? 'bg-blue-100' : 'bg-gray-50 hover:bg-gray-100'}`;
+            const colorDot = el.color === '#FF0000' ? 'bg-red-500' : (el.color === '#FFFFFF' ? 'bg-white border' : 'bg-black');
+            row.innerHTML = `<div class="flex items-center space-x-2">
+                <span class="w-3 h-3 rounded-full ${colorDot}"></span>
+                <span>${idx + 1}. ${typeNames[el.type] || el.type}</span>
+            </div>`;
+            row.addEventListener('click', () => {
+                selectedElem = el;
+                renderDesignOverlay();
+                updateElemListUI();
+            });
+            listEl.appendChild(row);
+        });
+
+        delBtn.classList.toggle('hidden', !selectedElem);
+    }
+
+    // 应用元素到通道画布
+    function commitDesignElements() {
+        if (designElements.length === 0) { log('没有设计元素可应用', 'warn'); return; }
+        designElements.forEach(el => {
+            const targetCtx = getColorTarget(el.color);
+            drawElemOnCtx(el, targetCtx);
+        });
+        renderPreview();
+        extractAllBinary();
+        $('btn-download').classList.remove('hidden');
+        log(`已将 ${designElements.length} 个设计元素应用到通道画布`, 'success');
+    }
+
+    // ===== Tab 切换 (统一 4 模式) =====
+    const modeTabs = { image: 'tab-image', draw: 'tab-draw', pixel: 'tab-pixel', design: 'tab-design' };
+    const modePanels = { image: 'image-ui', draw: 'draw-ui', pixel: 'pixel-ui', design: 'design-ui' };
+
+    function switchMode(mode) {
+        currentMode = mode;
+        // 更新 tab 样式
+        Object.entries(modeTabs).forEach(([m, id]) => {
+            const el = $(id);
+            if (mode === m) {
+                el.className = 'py-2 text-xs font-medium bg-blue-50 text-blue-600 rounded-md';
+            } else {
+                el.className = 'py-2 text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 rounded-md';
+            }
+        });
+        // 显示/隐藏面板
+        Object.entries(modePanels).forEach(([m, id]) => {
+            $(id).classList.toggle('hidden', mode !== m);
+        });
+        // 模式特定处理
+        $('dither-algo').disabled = (mode !== 'image');
+        if (mode === 'image') {
+            updateChannelHint();
+            $('btn-apply-channel').classList.toggle('hidden', !currentImage);
+        } else {
+            $('btn-apply-channel').classList.add('hidden');
+        }
+        // 模式渲染
+        if (mode === 'pixel') {
+            renderPreviewWithGrid();
+        } else if (mode === 'design') {
+            renderDesignOverlay();
+            updateElemListUI();
+        } else {
+            renderPreview();
+        }
+        log(`切换到${ {image:'图片',draw:'手绘',pixel:'像素画',design:'设计'}[mode] }模式`);
+    }
+
+    Object.keys(modeTabs).forEach(m => {
+        $(modeTabs[m]).addEventListener('click', () => switchMode(m));
     });
 
     // ===== 画笔颜色 =====
@@ -485,6 +887,98 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('brush-size').addEventListener('input', e => { drawSize = +e.target.value; $('brush-size-val').textContent = drawSize; });
+
+    // ===== 像素画控件 =====
+    function updatePixelColorUI() {
+        [['#000000','pixel-color-black'],['#FFFFFF','pixel-color-white'],['#FF0000','pixel-color-red']].forEach(([c, id]) => {
+            const el = $(id);
+            if (pixelColor === c) { el.classList.add('border-blue-500'); el.classList.remove('border-gray-300'); }
+            else { el.classList.remove('border-blue-500'); el.classList.add('border-gray-300'); }
+        });
+    }
+    $('pixel-color-black').addEventListener('click', () => { pixelColor = '#000000'; updatePixelColorUI(); });
+    $('pixel-color-white').addEventListener('click', () => { pixelColor = '#FFFFFF'; updatePixelColorUI(); });
+    $('pixel-color-red').addEventListener('click', () => { pixelColor = '#FF0000'; updatePixelColorUI(); });
+    $('pixel-size').addEventListener('input', e => {
+        pixelSize = +e.target.value;
+        $('pixel-size-val').textContent = pixelSize;
+        if (currentMode === 'pixel') renderPreviewWithGrid();
+    });
+    $('pixel-grid').addEventListener('change', e => {
+        pixelShowGrid = e.target.checked;
+        if (currentMode === 'pixel') renderPreviewWithGrid();
+    });
+
+    // ===== 设计模式控件 =====
+    function updateDesignColorUI() {
+        [['#000000','design-color-black'],['#FFFFFF','design-color-white'],['#FF0000','design-color-red']].forEach(([c, id]) => {
+            const el = $(id);
+            if (designColor === c) { el.classList.add('border-blue-500'); el.classList.remove('border-gray-300'); }
+            else { el.classList.remove('border-blue-500'); el.classList.add('border-gray-300'); }
+        });
+    }
+    $('design-color-black').addEventListener('click', () => { designColor = '#000000'; updateDesignColorUI(); });
+    $('design-color-white').addEventListener('click', () => { designColor = '#FFFFFF'; updateDesignColorUI(); });
+    $('design-color-red').addEventListener('click', () => { designColor = '#FF0000'; updateDesignColorUI(); });
+    $('design-tool').addEventListener('change', e => {
+        designTool = e.target.value;
+        const isSelect = designTool === 'select';
+        const isText = designTool === 'text';
+        const isImage = designTool === 'image';
+        // 选择工具隐藏颜色/线宽，显示元素列表
+        $('design-color-row').classList.toggle('hidden', isSelect);
+        $('design-stroke-row').classList.toggle('hidden', isSelect || isText || isImage);
+        $('design-text-row').classList.toggle('hidden', !isText);
+        $('design-image-row').classList.toggle('hidden', !isImage);
+        if (!isSelect) { selectedElem = null; }
+        renderDesignOverlay();
+    });
+    $('design-stroke').addEventListener('input', e => {
+        designStroke = +e.target.value;
+        $('design-stroke-val').textContent = designStroke;
+    });
+    $('design-font').addEventListener('input', e => {
+        designFontSize = +e.target.value;
+        $('design-font-val').textContent = designFontSize;
+    });
+    $('design-upload-btn').addEventListener('click', () => $('design-file-input').click());
+    $('design-file-input').addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+                // 缩放到适合屏幕
+                let w = img.width, h = img.height;
+                if (w > SCREEN_W) { h = h * SCREEN_W / w; w = SCREEN_W; }
+                if (h > SCREEN_H) { w = w * SCREEN_H / h; h = SCREEN_H; }
+                const tmp = document.createElement('canvas');
+                tmp.width = w; tmp.height = h;
+                tmp.getContext('2d').drawImage(img, 0, 0, w, h);
+                designImage = tmp;
+                log(`设计模式图片已加载: ${f.name} (${w}×${h})，点击画布放置`, 'success');
+            };
+            img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+        e.target.value = '';
+    });
+
+    // 删除选中元素
+    $('btn-delete-elem').addEventListener('click', () => {
+        if (!selectedElem) return;
+        const idx = designElements.indexOf(selectedElem);
+        if (idx >= 0) {
+            designElements.splice(idx, 1);
+            log(`已删除元素 #${idx + 1}`, 'warn');
+        }
+        selectedElem = null;
+        renderDesignOverlay();
+        updateElemListUI();
+    });
+
+    // 应用到通道
+    $('btn-commit-design').addEventListener('click', commitDesignElements);
 
     // ===== 预览模式切换 =====
     function setPreviewMode(mode) {
